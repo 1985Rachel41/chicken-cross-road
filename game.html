@@ -1,0 +1,224 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Chicken Cross The Road</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+  body {
+    margin: 0;
+    background: #222;
+    font-family: sans-serif;
+    text-align: center;
+  }
+  canvas {
+    display: block;
+    margin: 0 auto;
+    background: #87ceeb;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: 60px 60px 60px;
+    gap: 10px;
+    justify-content: center;
+    margin: 10px 0;
+  }
+  button {
+    font-size: 24px;
+    padding: 15px;
+    border-radius: 10px;
+    border: none;
+    background: #444;
+    color: white;
+  }
+  button:active {
+    background: #777;
+  }
+</style>
+</head>
+
+<body>
+
+<canvas id="game" width="400" height="600"></canvas>
+
+<div class="controls">
+  <div></div>
+  <button onclick="move('up')">⬆️</button>
+  <div></div>
+  <button onclick="move('left')">⬅️</button>
+  <button onclick="move('down')">⬇️</button>
+  <button onclick="move('right')">➡️</button>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+// AUDIO
+const moveSound = new Audio("move.wav");
+const hitSound = new Audio("hit.wav");
+const winSound = new Audio("win.wav");
+const bgMusic = new Audio("music.mp3");
+bgMusic.loop = true;
+bgMusic.volume = 0.3;
+let musicStarted = false;
+
+// CHICKEN
+let chicken = { x: 200, y: 540, r: 15 };
+
+// OBSTACLES
+let cars = [
+  { x: 0, y: 90, w: 70, h: 30, speed: 3 },
+  { x: 300, y: 230, w: 90, h: 30, speed: -4 },
+  { x: 100, y: 370, w: 80, h: 30, speed: 3 }
+];
+
+let dogs = [
+  { x: 350, y: 160, w: 40, h: 40, speed: -2 },
+  { x: 0, y: 300, w: 40, h: 40, speed: 2 },
+  { x: 200, y: 440, w: 40, h: 40, speed: -2.5 }
+];
+
+// MOVE FUNCTION (keyboard + touch)
+function move(dir) {
+  if (!musicStarted) {
+    bgMusic.play();
+    musicStarted = true;
+  }
+  moveSound.currentTime = 0;
+  moveSound.play();
+
+  if (dir === "up") chicken.y -= 20;
+  if (dir === "down") chicken.y += 20;
+  if (dir === "left") chicken.x -= 20;
+  if (dir === "right") chicken.x += 20;
+}
+
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowUp") move("up");
+  if (e.key === "ArrowDown") move("down");
+  if (e.key === "ArrowLeft") move("left");
+  if (e.key === "ArrowRight") move("right");
+});
+
+// RESET
+function resetGame() {
+  chicken.x = 200;
+  chicken.y = 540;
+}
+
+// COLLISION
+function hit(a, b) {
+  return (
+    a.x + a.r > b.x &&
+    a.x - a.r < b.x + b.w &&
+    a.y + a.r > b.y &&
+    a.y - a.r < b.y + b.h
+  );
+}
+
+// WORLD
+function drawWorld() {
+  ctx.fillStyle = "#f4e19c";
+  ctx.fillRect(0, 0, 400, 60);
+
+  ctx.fillStyle = "#444";
+  for (let i = 0; i < 6; i++) {
+    ctx.fillRect(0, 80 + i * 70, 400, 50);
+  }
+
+  ctx.strokeStyle = "white";
+  ctx.setLineDash([20, 15]);
+  for (let i = 0; i < 6; i++) {
+    ctx.beginPath();
+    ctx.moveTo(0, 105 + i * 70);
+    ctx.lineTo(400, 105 + i * 70);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = "#4caf50";
+  ctx.fillRect(0, 520, 400, 80);
+}
+
+// CHICKEN DRAW
+function drawChicken() {
+  ctx.fillStyle = "white";
+  ctx.beginPath();
+  ctx.arc(chicken.x, chicken.y, chicken.r, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "black";
+  ctx.beginPath();
+  ctx.arc(chicken.x + 4, chicken.y - 4, 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "yellow";
+  ctx.beginPath();
+  ctx.moveTo(chicken.x + 10, chicken.y);
+  ctx.lineTo(chicken.x + 18, chicken.y + 4);
+  ctx.lineTo(chicken.x + 10, chicken.y + 8);
+  ctx.fill();
+
+  ctx.fillStyle = "red";
+  ctx.fillRect(chicken.x - 4, chicken.y - 18, 8, 8);
+}
+
+// CARS
+function drawCars() {
+  ctx.fillStyle = "red";
+  cars.forEach(c => {
+    ctx.fillRect(c.x, c.y, c.w, c.h);
+    c.x += c.speed;
+    if (c.x > canvas.width) c.x = -c.w;
+    if (c.x < -c.w) c.x = canvas.width;
+
+    if (hit(chicken, c)) {
+      hitSound.play();
+      resetGame();
+    }
+  });
+}
+
+// DOGS
+function drawDogs() {
+  ctx.fillStyle = "brown";
+  dogs.forEach(d => {
+    ctx.beginPath();
+    ctx.arc(d.x + 20, d.y + 20, 18, 0, Math.PI * 2);
+    ctx.fill();
+
+    d.x += d.speed;
+    if (d.x > canvas.width) d.x = -d.w;
+    if (d.x < -d.w) d.x = canvas.width;
+
+    if (hit(chicken, d)) {
+      hitSound.play();
+      resetGame();
+    }
+  });
+}
+
+// LOOP
+function loop() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawWorld();
+  drawCars();
+  drawDogs();
+  drawChicken();
+
+  if (chicken.y < 40) {
+    winSound.play();
+    resetGame();
+  }
+
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
+</body>
+</html>
